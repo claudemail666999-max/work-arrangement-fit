@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work Arrangement Fit</title>
+<style>
+  :root { --accent:#2f5d8a; --bg:#f6f7f9; --card:#fff; --text:#1d2329; --muted:#5b6670; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 48px; }
+  .card { background:var(--card); border-radius:14px; padding:22px 20px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  h1 { font-size:1.4rem; margin:0 0 12px; }
+  h2 { font-size:1.1rem; margin:0 0 14px; }
+  p { margin:0 0 12px; }
+  .small { font-size:.85rem; color:var(--muted); }
+  .hidden { display:none; }
+  .q { margin-bottom:26px; }
+  .q.disabled { opacity:.4; pointer-events:none; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  .opt { min-width:48px; height:48px; border:2px solid #c9d1d9; border-radius:10px; background:#fff; font-size:1.1rem; cursor:pointer; color:var(--text); }
+  .opt.selected { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn { display:block; width:100%; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:1.05rem; cursor:pointer; margin-top:10px; }
+  .btn:disabled { background:#9aa8b5; cursor:not-allowed; }
+  .score { font-size:2.6rem; font-weight:700; color:var(--accent); margin:6px 0 12px; }
+  .err { color:#b42318; }
+  .src { border-top:1px solid #e3e7eb; margin-top:16px; padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- Page 1: instructions and consent -->
+  <section id="page-intro" class="card">
+    <h1>Work Arrangement Fit</h1>
+    <p>Work arrangement refers to where you work (e.g., how many days a week you work at home versus the office/workplace) and the scheduling of your work location (i.e., when you work at each location). Please answer the three questions below about a typical week in your current job. This test is meant for people who currently have a job.</p>
+    <p class="small">Participation is voluntary and anonymous. We do not collect your name, student ID, email address or phone number. Only your answers, the time, and an anonymous ID made by the system are saved, for a class exercise. By tapping "Start" you agree to take part.</p>
+    <button class="btn" id="btn-start">Start</button>
+    <div class="src small">
+      <p><strong>Source:</strong> Scoring index from Schweitzer, L., Smith, C. J., Lyons, S., Henchey, A., &amp; Kostuchuk, J. (2025). Working where we want: The role of work arrangement fit in work-related and personal wellbeing. <em>Journal of Management &amp; Organization, 31</em>(6), 2660–2678. <a href="https://doi.org/10.1017/jmo.2025.10024" target="_blank" rel="noopener">https://doi.org/10.1017/jmo.2025.10024</a> (CC BY 4.0). The paper describes these three questions but does not print their exact wording; the question text below was written for this class exercise.</p>
+    </div>
+  </section>
+
+  <!-- Page 2: items -->
+  <section id="page-items" class="card hidden">
+    <div class="q" id="q1">
+      <h2>1. How many days per week do you usually work?</h2>
+      <div class="opts" data-q="1"></div>
+    </div>
+    <div class="q disabled" id="q2">
+      <h2>2. Of those days, how many do you currently work from home?</h2>
+      <div class="opts" data-q="2"></div>
+    </div>
+    <div class="q disabled" id="q3">
+      <h2>3. If you could choose, how many days per week would you like to work from home?</h2>
+      <div class="opts" data-q="3"></div>
+    </div>
+    <button class="btn" id="btn-submit" disabled>Submit</button>
+    <p class="err small hidden" id="err"></p>
+  </section>
+
+  <!-- Page 3: end page -->
+  <section id="page-end" class="card hidden">
+    <h1>Thank you!</h1>
+    <div class="score" id="score-big"></div>
+    <p id="explain"></p>
+  </section>
+
+</main>
+<script>
+  // Google Apps Script web app URL (filled in after deployment)
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbz4s_r4KDdxHJmBfBXYeJswQd0vqU78s3PkBIpkEgcmiLhgJXTYdLCQRGLibY8_vueC8A/exec";
+
+  const ans = { 1: null, 2: null, 3: null };
+
+  function show(id) {
+    ["page-intro", "page-items", "page-end"].forEach(p =>
+      document.getElementById(p).classList.toggle("hidden", p !== id));
+    window.scrollTo(0, 0);
+  }
+
+  function renderOpts(q, min, max) {
+    const box = document.querySelector('.opts[data-q="' + q + '"]');
+    box.innerHTML = "";
+    for (let v = min; v <= max; v++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "opt" + (ans[q] === v ? " selected" : "");
+      b.textContent = v;
+      b.addEventListener("click", () => pick(q, v));
+      box.appendChild(b);
+    }
+  }
+
+  function pick(q, v) {
+    ans[q] = v;
+    if (q === 1) {
+      // Q2 and Q3 can never be higher than Q1
+      if (ans[2] !== null && ans[2] > v) ans[2] = null;
+      if (ans[3] !== null && ans[3] > v) ans[3] = null;
+      document.getElementById("q2").classList.remove("disabled");
+      document.getElementById("q3").classList.remove("disabled");
+      renderOpts(2, 0, v);
+      renderOpts(3, 0, v);
+    }
+    renderOpts(q, q === 1 ? 1 : 0, q === 1 ? 7 : ans[1]);
+    document.getElementById("btn-submit").disabled =
+      !(ans[1] !== null && ans[2] !== null && ans[3] !== null);
+  }
+
+  document.getElementById("btn-start").addEventListener("click", () => show("page-items"));
+  renderOpts(1, 1, 7);
+  renderOpts(2, 0, 0); renderOpts(3, 0, 0);
+
+  document.getElementById("btn-submit").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-submit");
+    const err = document.getElementById("err");
+    btn.disabled = true; btn.textContent = "Sending…"; err.classList.add("hidden");
+
+    const diff = Math.abs(ans[3] - ans[2]);
+    const score = Math.round((1 - diff / ans[1]) * 100) / 100;
+
+    try {
+      // text/plain avoids a CORS preflight request to Apps Script
+      const res = await fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ q1: ans[1], q2: ans[2], q3: ans[3] })
+      });
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || "rejected");
+    } catch (e) {
+      err.textContent = "Your answers could not be saved. Please check your connection and tap Submit again.";
+      err.classList.remove("hidden");
+      btn.disabled = false; btn.textContent = "Submit";
+      return;
+    }
+
+    document.getElementById("score-big").textContent = score.toFixed(2);
+    document.getElementById("explain").textContent =
+      "Your work arrangement fit score is " + score.toFixed(2) + " (range 0 to 1). " +
+      "You currently work from home " + ans[2] + " day(s) a week and would ideally work from home " +
+      ans[3] + " day(s), a difference of " + diff + " day(s). " +
+      "A score of 1 means your current work arrangement matches your ideal exactly. " +
+      "In a study of 427 hybrid workers in Canada and the US, the average score was 0.75, " +
+      "which means they worked about one day a week away from their ideal location. " +
+      "This is a classroom exercise, not a diagnostic tool.";
+    show("page-end");
+  });
+</script>
+</body>
+</html>
